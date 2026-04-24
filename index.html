@@ -1,0 +1,464 @@
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap');
+  :root {
+    --room-bg: #1a1a2e;
+    --panel-bg: #16213e;
+    --accent: #e94560;
+    --gold: #f5a623;
+    --correct: #27ae60;
+    --wrong: #e74c3c;
+    --text-light: #e8e8e8;
+    --text-muted: #aaa;
+    --lock-bg: #0f3460;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans KR', sans-serif; }
+  #game-wrap { background: var(--room-bg); min-height: 600px; padding: 0; overflow: hidden; position: relative; border-radius: 12px; }
+  .screen { display: none; flex-direction: column; align-items: center; min-height: 600px; padding: 2rem 1.5rem; }
+  .screen.active { display: flex; }
+
+  #intro-screen { justify-content: center; background: radial-gradient(ellipse at 50% 30%, #0f3460 0%, #1a1a2e 70%); }
+  .intro-title { font-family: 'Jua', sans-serif; font-size: 2.2rem; color: var(--gold); text-align: center; line-height: 1.3; margin-bottom: 0.5rem; text-shadow: 0 0 20px rgba(245,166,35,0.4); }
+  .intro-sub { color: var(--text-muted); font-size: 0.95rem; text-align: center; margin-bottom: 2rem; }
+  .door-art { font-size: 5rem; margin: 1.5rem 0; animation: doorPulse 2s ease-in-out infinite; }
+  @keyframes doorPulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.05);} }
+  .room-info { display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; justify-content: center; }
+  .room-badge { background: var(--lock-bg); border: 1px solid var(--accent); border-radius: 8px; padding: 0.5rem 1rem; color: var(--text-light); font-size: 0.85rem; text-align: center; }
+  .room-badge span { display: block; font-size: 1.2rem; font-weight: 700; color: var(--gold); }
+  .start-btn { background: var(--accent); color: white; border: none; border-radius: 10px; padding: 0.9rem 2.5rem; font-size: 1.1rem; font-family: 'Jua', sans-serif; cursor: pointer; transition: all 0.2s; }
+  .start-btn:hover { background: #c73652; transform: scale(1.03); }
+
+  #map-screen { background: var(--room-bg); }
+  .map-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+  .map-title { font-family: 'Jua', sans-serif; color: var(--gold); font-size: 1.4rem; }
+  .key-display { display: flex; gap: 6px; align-items: center; }
+  .key-icon { font-size: 1.1rem; transition: all 0.3s; }
+  .key-icon.collected { color: var(--gold); filter: drop-shadow(0 0 4px rgba(245,166,35,0.7)); }
+  .key-icon.empty { color: #333; }
+  .rooms-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; width: 100%; max-width: 560px; }
+  .room-card { background: var(--panel-bg); border: 2px solid #2a2a4a; border-radius: 12px; padding: 1rem; cursor: pointer; transition: all 0.25s; text-align: center; position: relative; }
+  .room-card:hover:not(.locked):not(.solved) { border-color: var(--accent); transform: translateY(-2px); }
+  .room-card.locked { opacity: 0.5; cursor: not-allowed; }
+  .room-card.solved { border-color: var(--correct); opacity: 0.8; }
+  .room-card.available { border-color: var(--gold); box-shadow: 0 0 10px rgba(245,166,35,0.3); }
+  .room-emoji { font-size: 2rem; margin-bottom: 0.5rem; }
+  .room-name { font-size: 0.8rem; color: var(--text-light); font-weight: 500; line-height: 1.3; }
+  .room-status { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.3rem; }
+  .solved-badge { position: absolute; top: 6px; right: 8px; font-size: 1rem; }
+  .exit-card { grid-column: 1 / -1; background: linear-gradient(135deg, #0f3460, #1a1a2e); border: 2px dashed var(--gold); }
+  .score-area { margin-top: 1.5rem; color: var(--text-muted); font-size: 0.9rem; }
+
+  #quiz-screen { background: var(--panel-bg); justify-content: flex-start; }
+  .quiz-header { width: 100%; display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; }
+  .room-tag { background: var(--lock-bg); color: var(--text-light); padding: 0.3rem 0.8rem; border-radius: 20px; font-size: 0.8rem; display: flex; align-items: center; gap: 0.4rem; }
+  .back-btn { background: none; border: 1px solid #444; color: var(--text-muted); border-radius: 8px; padding: 0.3rem 0.8rem; font-size: 0.8rem; cursor: pointer; transition: all 0.2s; }
+  .back-btn:hover { border-color: var(--text-muted); color: var(--text-light); }
+  .q-progress-wrap { width: 100%; background: #2a2a4a; border-radius: 20px; height: 6px; margin-bottom: 1.5rem; overflow: hidden; }
+  .q-progress-bar { height: 100%; background: var(--gold); border-radius: 20px; transition: width 0.4s ease; }
+  .question-box { width: 100%; background: var(--room-bg); border-radius: 12px; padding: 1.2rem; margin-bottom: 1.2rem; border-left: 4px solid var(--accent); }
+  .q-num { font-size: 0.75rem; color: var(--accent); margin-bottom: 0.4rem; font-weight: 600; letter-spacing: 1px; }
+  .q-text { color: var(--text-light); font-size: 1rem; line-height: 1.6; }
+  .q-text .math { color: var(--gold); font-weight: 500; }
+  .options-grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin-bottom: 1rem; }
+  .option-btn { background: var(--room-bg); border: 2px solid #2a2a4a; border-radius: 10px; padding: 0.8rem 0.6rem; color: var(--text-light); font-size: 0.9rem; cursor: pointer; transition: all 0.2s; font-family: 'Noto Sans KR', sans-serif; line-height: 1.4; }
+  .option-btn:hover:not(:disabled) { border-color: var(--gold); background: rgba(245,166,35,0.1); }
+  .option-btn.correct { border-color: var(--correct); background: rgba(39,174,96,0.2); color: #7dff7d; }
+  .option-btn.wrong { border-color: var(--wrong); background: rgba(231,76,60,0.2); color: #ff9090; }
+  .option-btn:disabled { cursor: default; }
+  .feedback-box { width: 100%; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; display: none; }
+  .feedback-box.correct { background: rgba(39,174,96,0.15); border: 1px solid var(--correct); }
+  .feedback-box.wrong { background: rgba(231,76,60,0.15); border: 1px solid var(--wrong); }
+  .feedback-icon { font-size: 1.2rem; margin-bottom: 0.3rem; }
+  .feedback-text { color: var(--text-light); font-size: 0.9rem; line-height: 1.5; }
+  .next-btn { background: var(--accent); color: white; border: none; border-radius: 10px; padding: 0.8rem 2rem; font-size: 1rem; font-family: 'Jua', sans-serif; cursor: pointer; transition: all 0.2s; display: none; margin: 0 auto; }
+  .next-btn:hover { background: #c73652; }
+
+  #clear-screen { background: radial-gradient(ellipse at 50% 40%, #0f3460 0%, #1a1a2e 70%); justify-content: center; }
+  .clear-emoji { font-size: 4rem; animation: bounce 0.6s ease-in-out; }
+  @keyframes bounce { 0%{transform:scale(0.5);opacity:0;} 60%{transform:scale(1.1);} 100%{transform:scale(1);opacity:1;} }
+  .clear-title { font-family: 'Jua', sans-serif; font-size: 1.8rem; color: var(--gold); margin: 1rem 0 0.5rem; text-align: center; }
+  .clear-sub { color: var(--text-muted); font-size: 0.9rem; text-align: center; margin-bottom: 1.5rem; }
+  .key-get { background: rgba(245,166,35,0.15); border: 2px solid var(--gold); border-radius: 12px; padding: 1rem 2rem; margin-bottom: 1.5rem; text-align: center; }
+  .key-get-text { color: var(--gold); font-family: 'Jua', sans-serif; font-size: 1.1rem; }
+  .score-stars { font-size: 2rem; margin-bottom: 0.5rem; }
+  .to-map-btn { background: var(--lock-bg); color: var(--text-light); border: 1px solid var(--gold); border-radius: 10px; padding: 0.7rem 1.8rem; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; font-family: 'Noto Sans KR', sans-serif; }
+  .to-map-btn:hover { background: rgba(245,166,35,0.2); }
+
+  #final-screen { background: radial-gradient(ellipse at 50% 40%, #0f3460 0%, #1a1a2e 70%); justify-content: center; }
+  .final-title { font-family: 'Jua', sans-serif; font-size: 2rem; color: var(--gold); text-align: center; margin-bottom: 0.5rem; }
+  .final-emoji { font-size: 5rem; margin: 1rem 0; animation: spin 1s ease-out; }
+  @keyframes spin { 0%{transform:rotate(-20deg) scale(0.5);opacity:0;} 100%{transform:rotate(0deg) scale(1);opacity:1;} }
+  .final-score { font-size: 1.5rem; color: var(--text-light); margin: 0.5rem 0; }
+  .final-grade { font-size: 3rem; font-family: 'Jua', sans-serif; margin: 0.5rem 0; }
+  .final-msg { color: var(--text-muted); font-size: 0.95rem; text-align: center; margin: 0.5rem 0 1.5rem; max-width: 320px; }
+  .final-details { background: var(--panel-bg); border-radius: 12px; padding: 1rem 1.5rem; width: 100%; max-width: 360px; margin-bottom: 1.5rem; }
+  .detail-row { display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px solid #2a2a4a; color: var(--text-light); font-size: 0.9rem; }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-val { color: var(--gold); font-weight: 600; }
+  .restart-btn { background: var(--accent); color: white; border: none; border-radius: 10px; padding: 0.9rem 2.5rem; font-size: 1rem; font-family: 'Jua', sans-serif; cursor: pointer; transition: all 0.2s; }
+  .restart-btn:hover { background: #c73652; transform: scale(1.03); }
+</style>
+
+<div id="game-wrap">
+  <div id="intro-screen" class="screen active">
+    <div class="intro-title">🔐 수학 1단원<br>방탈출 게임</div>
+    <div class="intro-sub">2학년 1단원 총정리 — 탈출할 수 있을까?</div>
+    <div class="door-art">🚪</div>
+    <div class="room-info">
+      <div class="room-badge"><span>6</span>개의 방</div>
+      <div class="room-badge"><span>18</span>개의 문제</div>
+      <div class="room-badge"><span>6</span>개의 열쇠</div>
+    </div>
+    <div style="color:var(--text-muted);font-size:0.85rem;text-align:center;margin-bottom:1.5rem;max-width:300px;line-height:1.6;">
+      각 방의 자물쇠를 풀어 열쇠를 모으세요.<br>열쇠를 모두 모으면 탈출 성공!
+    </div>
+    <button class="start-btn" onclick="startGame()">🗝️ 게임 시작</button>
+  </div>
+
+  <div id="map-screen" class="screen">
+    <div class="map-header">
+      <div class="map-title">🗺️ 방 선택</div>
+      <div class="key-display" id="key-display"></div>
+    </div>
+    <div class="rooms-grid" id="rooms-grid"></div>
+    <div class="score-area" id="score-area"></div>
+  </div>
+
+  <div id="quiz-screen" class="screen">
+    <div class="quiz-header">
+      <div class="room-tag" id="room-tag">🔒 방 이름</div>
+      <button class="back-btn" onclick="goToMap()">← 지도</button>
+    </div>
+    <div class="q-progress-wrap">
+      <div class="q-progress-bar" id="q-progress-bar" style="width:0%"></div>
+    </div>
+    <div class="question-box">
+      <div class="q-num" id="q-num">Q1 / 3</div>
+      <div class="q-text" id="q-text"></div>
+    </div>
+    <div class="options-grid" id="options-grid"></div>
+    <div class="feedback-box" id="feedback-box">
+      <div class="feedback-icon" id="feedback-icon"></div>
+      <div class="feedback-text" id="feedback-text"></div>
+    </div>
+    <button class="next-btn" id="next-btn" onclick="nextQuestion()">다음 문제 →</button>
+  </div>
+
+  <div id="clear-screen" class="screen">
+    <div class="clear-emoji" id="clear-emoji">🗝️</div>
+    <div class="clear-title" id="clear-title">방 탈출 성공!</div>
+    <div class="clear-sub" id="clear-sub"></div>
+    <div class="score-stars" id="clear-stars"></div>
+    <div class="key-get"><div class="key-get-text" id="key-get-text"></div></div>
+    <button class="to-map-btn" onclick="goToMap()">🗺️ 지도로 돌아가기</button>
+  </div>
+
+  <div id="final-screen" class="screen">
+    <div class="final-title">🎉 탈출 성공!</div>
+    <div class="final-emoji">🏆</div>
+    <div class="final-score" id="final-score"></div>
+    <div class="final-grade" id="final-grade"></div>
+    <div class="final-msg" id="final-msg"></div>
+    <div class="final-details" id="final-details"></div>
+    <button class="restart-btn" onclick="restartGame()">🔄 다시 도전</button>
+  </div>
+</div>
+
+<script>
+const ROOMS = [
+  {
+    id: 0, name: "유한소수·무한소수", emoji: "🔢",
+    qs: [
+      {
+        q: "분수 <span class='math'>3/4</span>을 소수로 나타내면?",
+        opts: ["0.75 (유한소수)", "0.333… (무한소수)", "0.6 (유한소수)", "0.714… (무한소수)"],
+        ans: 0,
+        exp: "3÷4 = 0.75 → 소수점 아래에 0이 아닌 숫자가 유한 번 나타나므로 유한소수입니다."
+      },
+      {
+        q: "다음 중 <b>무한소수</b>인 것은?",
+        opts: ["1/5 = 0.2", "3/8 = 0.375", "2/3 = 0.666…", "7/20 = 0.35"],
+        ans: 2,
+        exp: "2/3 = 0.666…으로 소수점 아래 숫자가 무한히 이어집니다. 나머지는 모두 유한소수입니다."
+      },
+      {
+        q: "정수가 아닌 유리수를 기약분수로 나타낼 때, <b>유한소수</b>로 나타낼 수 있으려면?",
+        opts: ["분모의 소인수가 2뿐", "분모의 소인수가 5뿐", "분모의 소인수가 2 또는 5뿐", "분모가 짝수"],
+        ans: 2,
+        exp: "분모의 소인수가 2 또는 5뿐이면 유한소수로 나타낼 수 있습니다. 분모를 10의 거듭제곱 꼴로 만들 수 있기 때문입니다."
+      }
+    ]
+  },
+  {
+    id: 1, name: "순환소수", emoji: "🔄",
+    qs: [
+      {
+        q: "순환소수 <span class='math'>0.3717171…</span>의 순환마디는?",
+        opts: ["3717", "71", "371", "17"],
+        ans: 1,
+        exp: "0.3717171…에서 소수점 아래 첫째 자리 '3' 다음부터 '71'이 반복됩니다. 순환마디는 반복되는 가장 짧은 부분인 '71'입니다."
+      },
+      {
+        q: "순환소수 <span class='math'>1.124124…</span>(순환마디 124)를 분수로 나타내면?",
+        opts: ["124/999", "1124/999", "1123/999", "124/900"],
+        ans: 2,
+        exp: "x = 1.124124…로 놓으면, 1000x = 1124.124124…이므로 999x = 1123. 따라서 x = 1123/999입니다."
+      },
+      {
+        q: "다음 중 <b>유리수</b>가 아닌 것은?",
+        opts: ["0.333…", "0.010010001…", "0.124124…", "2.4"],
+        ans: 1,
+        exp: "0.010010001…은 순환하지 않는 무한소수이므로 유리수가 아닙니다. 나머지는 모두 분수로 나타낼 수 있는 유리수입니다."
+      }
+    ]
+  },
+  {
+    id: 2, name: "지수법칙", emoji: "⚡",
+    qs: [
+      {
+        q: "<span class='math'>a³ × a⁵</span> 를 간단히 하면?",
+        opts: ["a⁸", "a¹⁵", "a²", "2a⁸"],
+        ans: 0,
+        exp: "지수법칙: aᵐ × aⁿ = aᵐ⁺ⁿ → a³ × a⁵ = a³⁺⁵ = a⁸"
+      },
+      {
+        q: "<span class='math'>(a²)³</span> 를 간단히 하면?",
+        opts: ["a⁵", "a⁶", "a⁸", "3a²"],
+        ans: 1,
+        exp: "지수법칙: (aᵐ)ⁿ = aᵐˣⁿ → (a²)³ = a²ˣ³ = a⁶"
+      },
+      {
+        q: "<span class='math'>a⁸ ÷ a³</span> 를 간단히 하면? (a ≠ 0)",
+        opts: ["a⁵", "a¹¹", "a²⁴", "a"],
+        ans: 0,
+        exp: "지수법칙: aᵐ ÷ aⁿ = aᵐ⁻ⁿ (m > n) → a⁸ ÷ a³ = a⁸⁻³ = a⁵"
+      }
+    ]
+  },
+  {
+    id: 3, name: "단항식의 곱셈·나눗셈", emoji: "✖️",
+    qs: [
+      {
+        q: "<span class='math'>3x² × 2x³</span> 을 계산하면?",
+        opts: ["5x⁵", "6x⁵", "6x⁶", "5x⁶"],
+        ans: 1,
+        exp: "단항식의 곱셈: 계수끼리, 문자끼리 곱합니다. 3×2=6, x²×x³=x⁵ → 6x⁵"
+      },
+      {
+        q: "<span class='math'>12x⁴y³ ÷ 4x²y</span> 를 계산하면?",
+        opts: ["3x²y²", "3x²y", "8x²y²", "3x⁶y⁴"],
+        ans: 0,
+        exp: "12÷4=3, x⁴÷x²=x², y³÷y=y² → 3x²y²"
+      },
+      {
+        q: "<span class='math'>(-2x)³</span> 를 계산하면?",
+        opts: ["8x³", "-8x³", "-6x³", "6x³"],
+        ans: 1,
+        exp: "(-2x)³ = (-2)³ × x³ = -8 × x³ = -8x³\n음수의 홀수 거듭제곱은 음수입니다!"
+      }
+    ]
+  },
+  {
+    id: 4, name: "다항식의 덧셈·뺄셈", emoji: "➕",
+    qs: [
+      {
+        q: "<span class='math'>(3x + 2y) + (x - 5y)</span> 를 계산하면?",
+        opts: ["4x - 3y", "4x + 7y", "2x - 3y", "4x - 7y"],
+        ans: 0,
+        exp: "동류항끼리 모아 계산: (3x+x) + (2y-5y) = 4x + (-3y) = 4x - 3y"
+      },
+      {
+        q: "<span class='math'>(2x² + 3x - 1) - (x² - x + 4)</span> 를 계산하면?",
+        opts: ["x² + 4x - 5", "x² + 2x - 5", "3x² + 2x + 3", "x² + 4x + 3"],
+        ans: 0,
+        exp: "빼는 식의 부호를 바꿔서 더합니다:\n(2x²-x²) + (3x+x) + (-1-4) = x² + 4x - 5"
+      },
+      {
+        q: "다음 중 <span class='math'>x</span>에 대한 <b>이차식</b>인 것은?",
+        opts: ["3x - 1", "2x³ + x", "x² + 2x - 1", "5"],
+        ans: 2,
+        exp: "이차식은 차수가 가장 큰 항의 차수가 2인 다항식입니다. x² + 2x - 1에서 최고차항의 차수는 2이므로 이차식입니다."
+      }
+    ]
+  },
+  {
+    id: 5, name: "다항식의 곱셈·나눗셈", emoji: "🔀",
+    qs: [
+      {
+        q: "<span class='math'>3x(2x - 4)</span> 를 전개하면?",
+        opts: ["6x² - 12x", "6x² - 4", "5x² - 12x", "6x² + 12x"],
+        ans: 0,
+        exp: "분배법칙: 3x×2x - 3x×4 = 6x² - 12x"
+      },
+      {
+        q: "<span class='math'>(6x³y - 4xy²) ÷ 2xy</span> 를 계산하면?",
+        opts: ["3x² - 2y", "3x - 2y", "3x²y - 2y²", "4x² - 2y"],
+        ans: 0,
+        exp: "각 항을 2xy로 나눕니다:\n6x³y÷2xy = 3x², 4xy²÷2xy = 2y → 3x² - 2y"
+      },
+      {
+        q: "<span class='math'>A = 2x - 1</span> 일 때, <span class='math'>3A + 2</span>를 x에 대한 식으로 나타내면?",
+        opts: ["6x - 1", "6x + 1", "6x - 3", "3x - 1"],
+        ans: 0,
+        exp: "A를 (2x-1)로 치환(괄호로 묶어 대입):\n3(2x-1) + 2 = 6x - 3 + 2 = 6x - 1"
+      }
+    ]
+  }
+];
+
+let state = {
+  roomStatus: Array(6).fill('locked'),
+  keys: 0, totalScore: 0, totalQuestions: 0,
+  currentRoom: null, currentQ: 0, roomScore: 0, answered: false
+};
+
+function startGame() {
+  state.roomStatus[0] = 'available';
+  showScreen('map-screen');
+  renderMap();
+}
+
+function renderMap() {
+  const keyDisp = document.getElementById('key-display');
+  keyDisp.innerHTML = Array.from({length:6}, (_,i) =>
+    `<span class="key-icon ${i < state.keys ? 'collected' : 'empty'}">🗝️</span>`
+  ).join('');
+
+  const grid = document.getElementById('rooms-grid');
+  let html = ROOMS.map((room, i) => {
+    const s = state.roomStatus[i];
+    const statusText = s === 'locked' ? '🔒 잠김' : s === 'available' ? '✨ 입장 가능' : '✅ 클리어';
+    const badge = s === 'solved' ? '<span class="solved-badge">✅</span>' : '';
+    return `<div class="room-card ${s}" onclick="enterRoom(${i})">
+      ${badge}
+      <div class="room-emoji">${room.emoji}</div>
+      <div class="room-name">${room.name}</div>
+      <div class="room-status">${statusText}</div>
+    </div>`;
+  }).join('');
+
+  if (state.keys === 6) {
+    html += `<div class="room-card exit-card available" onclick="showFinal()">
+      <div class="room-emoji">🚪</div>
+      <div class="room-name" style="font-size:1rem;color:var(--gold);">탈출구 열림!</div>
+      <div class="room-status" style="color:var(--gold);">▶ 탈출하기</div>
+    </div>`;
+  } else {
+    html += `<div class="room-card exit-card locked">
+      <div class="room-emoji">🚪</div>
+      <div class="room-name">탈출구</div>
+      <div class="room-status">열쇠 ${state.keys}/6 수집</div>
+    </div>`;
+  }
+  grid.innerHTML = html;
+  document.getElementById('score-area').textContent = `현재 점수: ${state.totalScore}점 (${state.totalQuestions}문제 풀이)`;
+}
+
+function enterRoom(i) {
+  if (state.roomStatus[i] === 'locked') return;
+  state.currentRoom = i;
+  state.currentQ = 0;
+  state.roomScore = 0;
+  document.getElementById('room-tag').innerHTML = `${ROOMS[i].emoji} ${ROOMS[i].name}`;
+  showScreen('quiz-screen');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const room = ROOMS[state.currentRoom];
+  const q = room.qs[state.currentQ];
+  state.answered = false;
+  document.getElementById('q-progress-bar').style.width = (state.currentQ / room.qs.length * 100) + '%';
+  document.getElementById('q-num').textContent = `Q${state.currentQ + 1} / ${room.qs.length}`;
+  document.getElementById('q-text').innerHTML = q.q;
+  document.getElementById('options-grid').innerHTML = q.opts.map((opt, i) =>
+    `<button class="option-btn" onclick="selectOption(${i})">${opt}</button>`
+  ).join('');
+  document.getElementById('feedback-box').style.display = 'none';
+  document.getElementById('next-btn').style.display = 'none';
+}
+
+function selectOption(idx) {
+  if (state.answered) return;
+  state.answered = true;
+  const q = ROOMS[state.currentRoom].qs[state.currentQ];
+  const btns = document.querySelectorAll('.option-btn');
+  btns.forEach(b => b.disabled = true);
+  const isCorrect = idx === q.ans;
+  btns[idx].classList.add(isCorrect ? 'correct' : 'wrong');
+  if (!isCorrect) btns[q.ans].classList.add('correct');
+  if (isCorrect) { state.roomScore++; state.totalScore += 10; }
+  state.totalQuestions++;
+
+  const fb = document.getElementById('feedback-box');
+  fb.className = 'feedback-box ' + (isCorrect ? 'correct' : 'wrong');
+  document.getElementById('feedback-icon').textContent = isCorrect ? '✅ 정답!' : '❌ 오답';
+  document.getElementById('feedback-text').innerHTML = isCorrect
+    ? q.exp
+    : `정답: <strong>${q.opts[q.ans]}</strong><br>${q.exp}`;
+  fb.style.display = 'block';
+
+  const nextBtn = document.getElementById('next-btn');
+  nextBtn.textContent = state.currentQ === ROOMS[state.currentRoom].qs.length - 1 ? '결과 확인 →' : '다음 문제 →';
+  nextBtn.style.display = 'block';
+}
+
+function nextQuestion() {
+  const room = ROOMS[state.currentRoom];
+  if (state.currentQ < room.qs.length - 1) { state.currentQ++; renderQuestion(); }
+  else showClearScreen();
+}
+
+function showClearScreen() {
+  const room = ROOMS[state.currentRoom];
+  const passed = state.roomScore >= 2;
+  if (passed) {
+    state.roomStatus[state.currentRoom] = 'solved';
+    state.keys++;
+    if (state.currentRoom + 1 < ROOMS.length && state.roomStatus[state.currentRoom + 1] === 'locked')
+      state.roomStatus[state.currentRoom + 1] = 'available';
+    document.getElementById('clear-emoji').textContent = '🗝️';
+    document.getElementById('clear-title').textContent = '방 탈출 성공!';
+    document.getElementById('clear-sub').textContent = `${state.roomScore}/${room.qs.length} 정답 — 자물쇠가 열렸습니다!`;
+    document.getElementById('key-get-text').textContent = `🗝️ ${room.name} 열쇠 획득!`;
+    document.getElementById('key-get-text').style.color = 'var(--gold)';
+  } else {
+    document.getElementById('clear-emoji').textContent = '😓';
+    document.getElementById('clear-title').textContent = '탈출 실패...';
+    document.getElementById('clear-sub').textContent = `${state.roomScore}/${room.qs.length} 정답 — 조금 더 공부해 보세요!`;
+    document.getElementById('key-get-text').textContent = '다시 도전해서 열쇠를 획득하세요';
+    document.getElementById('key-get-text').style.color = '#e74c3c';
+  }
+  document.getElementById('clear-stars').textContent = Array.from({length: room.qs.length}, (_,i) => i < state.roomScore ? '⭐' : '☆').join('');
+  showScreen('clear-screen');
+}
+
+function showFinal() {
+  const pct = Math.round(state.totalScore / (18 * 10) * 100);
+  const [grade, emoji, msg] = pct >= 90 ? ['S','👑','완벽한 수학 실력! 1단원 완전 정복!']
+    : pct >= 70 ? ['A','🥇','훌륭해요! 조금만 더 다듬으면 완벽!']
+    : pct >= 50 ? ['B','🥈','잘했어요! 틀린 부분을 복습해 봐요.']
+    : ['C','🥉','다시 한 번 도전해 봐요. 화이팅!'];
+  document.getElementById('final-score').textContent = `${state.totalScore}점 / 180점 (${pct}%)`;
+  document.getElementById('final-grade').textContent = grade;
+  document.getElementById('final-grade').style.color = pct >= 90 ? '#f5a623' : pct >= 70 ? '#27ae60' : pct >= 50 ? '#2980b9' : '#e74c3c';
+  document.getElementById('final-emoji').textContent = emoji;
+  document.getElementById('final-msg').textContent = msg;
+  document.getElementById('final-details').innerHTML = `
+    <div class="detail-row"><span>클리어한 방</span><span class="detail-val">${state.roomStatus.filter(s=>s==='solved').length}/6개</span></div>
+    <div class="detail-row"><span>수집한 열쇠</span><span class="detail-val">${state.keys}개</span></div>
+    <div class="detail-row"><span>총 풀이 문제</span><span class="detail-val">${state.totalQuestions}문제</span></div>
+    <div class="detail-row"><span>획득 점수</span><span class="detail-val">${state.totalScore}점</span></div>`;
+  showScreen('final-screen');
+}
+
+function goToMap() { showScreen('map-screen'); renderMap(); }
+function showScreen(id) { document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+function restartGame() {
+  state = { roomStatus: Array(6).fill('locked'), keys:0, totalScore:0, totalQuestions:0, currentRoom:null, currentQ:0, roomScore:0, answered:false };
+  state.roomStatus[0] = 'available';
+  showScreen('map-screen');
+  renderMap();
+}
+</script>
